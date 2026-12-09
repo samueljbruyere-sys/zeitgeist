@@ -183,6 +183,66 @@ class Store:
             self.conn.execute("UPDATE alerts SET status=?, note=? WHERE id=?", (status, note, alert_id))
             self.conn.commit()
 
+    def stats(self, hours=24) -> dict:
+        """Aggregates for the dashboard charts."""
+        import time as _t
+        with self.lock:
+            cats = self.conn.execute(
+                "SELECT category, COUNT(*) c FROM events GROUP BY category ORDER BY c DESC").fetchall()
+            sevs = self.conn.execute(
+                "SELECT severity, COUNT(*) c FROM events GROUP BY severity ORDER BY c DESC").fetchall()
+            alert_sevs = self.conn.execute(
+                "SELECT severity, COUNT(*) c FROM alerts WHERE status='open' GROUP BY severity ORDER BY c DESC").fetchall()
+            since = _t.time() - hours * 3600
+            hourly_rows = self.conn.execute(
+                "SELECT strftime('%H', ts, 'unixepoch', 'localtime') h, COUNT(*) c FROM events WHERE ts>=? GROUP BY h",
+                (since,)).fetchall()
+            top_dns = self.conn.execute(
+                "SELECT json_extract(target_json,'$.domain') d, COUNT(*) c FROM events "
+                "WHERE event_type='net.dns' AND d IS NOT NULL GROUP BY d ORDER BY c DESC LIMIT 8").fetchall()
+            top_exec = self.conn.execute(
+                "SELECT json_extract(actor_json,'$.exe') e, COUNT(*) c FROM events "
+                "WHERE event_type='audit.execve' AND e IS NOT NULL GROUP BY e ORDER BY c DESC LIMIT 8").fetchall()
+            dest_rows = self.conn.execute(
+                "SELECT json_extract(target_json,'$.a') a, json_extract(target_json,'$.b') b, COUNT(*) c, "
+                "COALESCE(SUM(json_extract(details_json,'$.bytes')),0) by FROM events "
+                "WHERE event_type='net.flow' GROUP BY a, b").fetchall()
+            agg = {}
+            for r in dest_rows:
+                a, b = r["a"] or "", r["b"] or ""
+                remote = b if a.startswith("192.168.50.50:") else a
+                e = agg.setdefault(remote, {"name": remote, "count": 0, "bytes": 0})
+                e["count"] += r["c"]; e["bytes"] += r["by"] or 0
+            top_dest = sorted(agg.values(), key=lambda x: -x["bytes"])[:8]
+            auth = self.conn.execute(
+                "SELECT event_type, COUNT(*) c FROM events WHERE category='auth' GROUP BY event_type ORDER BY c DESC").fetchall()
+        now_h = _t.localtime()
+        by_hour = {r["h"]: r["c"] for r in hourly_rows} if hourly_rows and "h" in hourly_rows[0].keys() else {}
+        hourly = []
+        for i in range(hours - 1, -1, -1):
+            h = (_t.localtime(_t.time() - i * 3600).tm_hour)
+            hourly.append({"hour": f"{h:02d}:00", "count": by_hour.get(f"{h:02d}", 0)})
+        return {
+            "categories": [{"name": r["category"], "count": r["c"]} for r in cats],
+            "severities": [{"name": r["severity"], "count": r["c"]} for r in sevs],
+            "alert_severities_open": [{"name": r["severity"], "count": r["c"]} for r in alert_sevs],
+            "hourly_24h": hourly,
+            "top_dns": [{"name": r["d"], "count": r["c"]} for r in top_dns],
+            "top_exec": [{"name": r["e"], "count": r["c"]} for r in top_exec],
+            "top_destinations": top_dest,
+            "auth": [{"name": r["event_type"], "count": r["c"]} for r in auth],
+        }
+
+    def events_since(self, event_type, seconds=600, limit=500):
+        sql = "SELECT * FROM events WHERE event_type=? AND ts>=? ORDER BY id DESC LIMIT ?"
+        with self.lock:
+            rows = self.conn.execute(sql, (event_type, time.time() - seconds, int(limit))).fetchall()
+        return [self._row(r) for r in rows]
+
+    def count_where(self, sql_where, args=()):
+        with self.lock:
+            return self.conn.execute(f"SELECT COUNT(*) FROM events WHERE {sql_where}", args).fetchone()[0]
+
     def open_alert_count(self) -> int:
         with self.lock:
             return self.conn.execute("SELECT COUNT(*) FROM alerts WHERE status='open'").fetchone()[0]

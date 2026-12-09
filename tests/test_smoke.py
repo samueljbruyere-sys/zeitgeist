@@ -90,6 +90,55 @@ class TestFileSearchJournal(unittest.TestCase):
             self.assertEqual(rows[0]["target"]["query"], "SUMMARY.md")
 
 
+class TestStats(unittest.TestCase):
+    def test_stats_shape(self):
+        with tempfile.TemporaryDirectory() as td:
+            s = Store(Path(td) / "t.db")
+            s.add_event(source="pcap", category="network", event_type="net.flow",
+                        target={"proto": "tcp", "a": "192.168.50.50:1", "b": "1.1.1.1:443"},
+                        details={"bytes": 2048, "packets": 3})
+            s.add_event(source="auditd", category="auth", event_type="auth.login_failed",
+                        severity="warning", details={"message": "failed"})
+            st = s.stats()
+            self.assertEqual(st["top_destinations"][0]["name"], "1.1.1.1:443")
+            self.assertEqual(st["top_destinations"][0]["bytes"], 2048)
+            self.assertTrue(any(a["name"] == "auth.login_failed" for a in st["auth"]))
+            self.assertEqual(len(st["hourly_24h"]), 24)
+
+
+class TestIntrusionFindings(unittest.TestCase):
+    def test_writable_exec_and_burst(self):
+        import time
+        from zeitgeist.rules import intrusion_findings
+        with tempfile.TemporaryDirectory() as td:
+            s = Store(Path(td) / "t.db")
+            s.add_event(source="auditd", category="process", event_type="audit.execve",
+                        actor={"exe": "/tmp/evil"}, target={"exe": "/tmp/evil"}, ts=time.time())
+            for _ in range(6):
+                s.add_event(source="journald", category="auth", event_type="auth.login_failed",
+                            severity="warning", ts=time.time())
+            rules = {f["rule"] for f in intrusion_findings(s)}
+            self.assertIn("proc.exec_writable", rules)
+            self.assertIn("auth.login_burst", rules)
+
+    def test_first_seen_external_skips_browser_and_private(self):
+        import time
+        from zeitgeist.rules import intrusion_findings
+        with tempfile.TemporaryDirectory() as td:
+            s = Store(Path(td) / "t.db")
+            s.add_event(source="auditd", category="network", event_type="audit.connect",
+                        actor={"exe": "/usr/bin/curl"}, target={"ip": "93.184.216.34", "port": 443}, ts=time.time())
+            s.add_event(source="auditd", category="network", event_type="audit.connect",
+                        actor={"exe": "/opt/google/chrome/chrome"}, target={"ip": "142.251.0.1", "port": 443}, ts=time.time())
+            s.add_event(source="auditd", category="network", event_type="audit.connect",
+                        actor={"exe": "/usr/bin/curl"}, target={"ip": "192.168.50.1", "port": 53}, ts=time.time())
+            s.add_event(source="auditd", category="network", event_type="audit.connect",
+                        actor={"exe": "/usr/bin/NetworkManager"}, target={"ip": "104.26.8.83", "port": 0}, ts=time.time())
+            dests = [f for f in intrusion_findings(s) if f["rule"] == "net.first_seen_external"]
+            self.assertEqual(len(dests), 1)
+            self.assertIn("93.184.216.34", dests[0]["title"])
+
+
 class TestPolkitSim(unittest.TestCase):
     def test_simulate_exec(self):
         subject = {"user": "saulson", "pid": 123, "groups": ["saulson", "wheel"],

@@ -37,7 +37,32 @@
 
 <main>
   <section id="tab-overview" class="tab active">
+    <div id="alertbanner" class="alertbanner">Loading posture…</div>
+    <div class="grid">
+      <div class="stat triage">
+        <div class="l"><b>Rapid triage</b> — search anything: domain, binary, package, user, unit</div>
+        <div class="row">
+          <input id="triageq" placeholder="e.g. google.com, /usr/bin/curl, cups, sudo" size="42">
+          <button id="triagebtn">Investigate</button>
+          <a id="triageexport" href="#" style="display:none">Export timeline (JSON)</a>
+        </div>
+        <div id="triageout" class="muted">One search: activity in the last 24h window of results, risk signals, and related events — without bouncing between tabs.</div>
+      </div>
+      <div class="stat"><div class="l">Open alerts by severity</div><div id="chart-severity"></div></div>
+    </div>
     <div class="grid" id="overviewgrid"></div>
+    <div class="grid">
+      <div class="stat"><div class="l">Top destinations (flows, by bytes)</div><div id="tiles-dest" class="tiles"></div></div>
+      <div class="stat"><div class="l">Top executed binaries (audit)</div><div id="tiles-exec" class="tiles"></div></div>
+    </div>
+    <div class="grid">
+      <div class="stat"><div class="l">Events by category</div><div id="chart-category"></div></div>
+      <div class="stat"><div class="l">Activity — last 24h (events/hour)</div><div id="chart-activity"></div></div>
+    </div>
+    <div class="grid">
+      <div class="stat"><div class="l">Top DNS names (captures)</div><div id="top-dns"></div></div>
+      <div class="stat"><div class="l">Auth events</div><div id="top-auth"></div></div>
+    </div>
     <h2>Recent alerts</h2><div id="recentalerts"></div>
   </section>
 

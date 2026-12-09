@@ -70,6 +70,10 @@ def main(argv=None):
             cap = capture_parse.collect_captures(store)
         except Exception:
             cap = {}
+        try:
+            collectors.collect_network_baseline(store)
+        except Exception:
+            pass
         print(f"journald={n1} sockets={len(socks)} pacman={n2} system={n3} audit={n4} captures={cap} new-alert-events={len(alerts)}")
         return 0
 

@@ -102,6 +102,10 @@ class App:
             except Exception as e:  # noqa: BLE001
                 health["captures_error"] = str(e)
             try:
+                health["network_baseline"] = collectors.collect_network_baseline(self.store)
+            except Exception as e:  # noqa: BLE001
+                health["network_baseline_error"] = str(e)
+            try:
                 health["alerts"] = rules_mod.run_rules(self.store, sockets=socks)
             except Exception as e:  # noqa: BLE001
                 health["rules_error"] = str(e)
@@ -183,6 +187,8 @@ class Handler(BaseHTTPRequestHandler):
                 "doctor": doctors,
                 "packages": collectors.package_inventory(),
             })
+        if path == "/api/stats":
+            return self._json(app.store.stats())
         if path == "/api/alerts":
             status = qs.get("status", [None])[0]
             limit = int(qs.get("limit", ["100"])[0])

@@ -9,6 +9,84 @@ from pathlib import Path
 
 from . import collectors
 
+WRITABLE_EXEC_PREFIXES = ("/tmp/", "/var/tmp/", "/dev/shm/", "/home/saulson/Downloads/",
+                          "/home/saulson/.cache/")
+BROWSER_EXES = ("chrome", "chromium", "firefox", "brave", "microsoft-edge", "safari")
+
+
+def _is_private_ip(ip: str) -> bool:
+    return (ip.startswith(("127.", "10.", "192.168.", "::1", "fe80:"))
+            or ip.startswith("172.16.") or ip.startswith("172.17.") or ip.startswith("172.18.")
+            or ip.startswith("172.19.") or ip.startswith("172.2") or ip.startswith("172.30.")
+            or ip.startswith("172.31."))
+
+
+def intrusion_findings(store):
+    """High-signal intrusion detections over recent events. Pure store queries
+    (unit-testable), returns finding dicts consumed by run_rules()."""
+    findings = []
+
+    # Login-failure burst (last hour)
+    fails = store.count_where("event_type='auth.login_failed' AND ts>=?", (now_minus(3600),))
+    if fails >= 5:
+        findings.append({"rule": "auth.login_burst", "severity": "warning",
+                         "title": f"{fails} failed logins in the last hour",
+                         "detail": "Burst of authentication failures — check Timeline/auth events.",
+                         "fingerprint": f"loginburst:{fails // 5}"})
+
+    # Sudo by anyone other than the single desktop user (recent)
+    for e in store.events_since("auth.sudo", seconds=86400, limit=100):
+        msg = str((e.get("details") or {}).get("message", ""))
+        m = re.search(r"user=([A-Za-z0-9_-]+)", msg)
+        who = m.group(1) if m else None
+        uid = str((e.get("actor") or {}).get("uid", ""))
+        if (who and who != "saulson") or (uid and uid not in ("1000", "0")):
+            findings.append({"rule": "auth.sudo_other_user", "severity": "warning",
+                             "title": f"sudo activity attributed to {who or uid}",
+                             "detail": msg[:300],
+                             "fingerprint": f"sudoother:{who or uid}"})
+
+    # Execution from writable areas (recent audit execve)
+    seen_exe = set()
+    for e in store.events_since("audit.execve", seconds=3600, limit=500):
+        exe = str((e.get("target") or {}).get("exe") or (e.get("actor") or {}).get("exe") or "")
+        if exe.startswith(WRITABLE_EXEC_PREFIXES) and exe not in seen_exe:
+            seen_exe.add(exe)
+            findings.append({"rule": "proc.exec_writable", "severity": "warning",
+                             "title": f"Executed from writable area: {exe}",
+                             "detail": str((e.get("actor") or {}).get("argv", ""))[:300],
+                             "fingerprint": f"writableexec:{exe}"})
+
+    # First-seen external destination contacted by a non-browser process (recent connects)
+    seen_dest = set()
+    for e in store.events_since("audit.connect", seconds=3600, limit=500):
+        tgt = e.get("target") or {}
+        ip, port = tgt.get("ip"), tgt.get("port")
+        exe = str((e.get("actor") or {}).get("exe") or "")
+        if not ip or not port or _is_private_ip(str(ip)):
+            continue
+        exe_low = exe.lower()
+        if any(b in exe_low for b in BROWSER_EXES):
+            continue
+        if any(s in exe_low for s in ("networkmanager", "systemd-resolve", "avahi", "dbus")):
+            continue
+        dest = f"{ip}:{port}"
+        if dest in seen_dest:
+            continue
+        seen_dest.add(dest)
+        total = store.count_where("event_type='audit.connect' AND json_extract(target_json,'$.ip')=?", (ip,))
+        if total <= 3:
+            findings.append({"rule": "net.first_seen_external", "severity": "info",
+                             "title": f"First-seen external destination {dest} via {exe or 'unknown'}",
+                             "detail": f"Only {total} connection(s) ever recorded to this IP.",
+                             "fingerprint": f"firstdest:{dest}"})
+    return findings
+
+
+def now_minus(seconds):
+    import time
+    return time.time() - seconds
+
 
 def run_rules(store, sockets=None):
     alerts = []
@@ -88,6 +166,30 @@ def run_rules(store, sockets=None):
                  f"Running kernel {running} != installed {iver}",
                  "Reboot pending / mkinitcpio may have failed. Boot chain needs checking.",
                  f"kernel:{running}:{iver}")
+    except Exception:
+        pass
+
+    # 8. Intrusion detections over recent events (burst / writable exec / first-seen dest)
+    try:
+        for f in intrusion_findings(store):
+            emit(f["rule"], f["severity"], f["title"], f["detail"], f["fingerprint"])
+    except Exception:
+        pass
+
+    # 9. New listener vs learned baseline (kv; first run learns silently)
+    try:
+        current = {f"{s['netid']}:{s['local']}:{s.get('process') or ''}"
+                   for s in sockets if s["state"] == "LISTEN"}
+        known = set(filter(None, (store.kv_get("known_listeners") or "").split(",")))
+        # kv values are comma-joined; listener keys contain no commas in practice ('[::1]:631' has none)
+        if not known:
+            store.kv_set("known_listeners", ",".join(sorted(current)))
+        else:
+            for key in sorted(current - known):
+                emit("net.new_listener", "warning", f"New listener: {key}",
+                     "Not present in the learned listener baseline.", f"newlistener:{key}")
+            if current - known:
+                store.kv_set("known_listeners", ",".join(sorted(known | current)))
     except Exception:
         pass
 

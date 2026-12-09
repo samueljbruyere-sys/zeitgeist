@@ -56,7 +56,7 @@ async function refresh() {
   const alerts = await api("/api/alerts?limit=8");
   const box = $("#recentalerts"); box.innerHTML = "";
   (Array.isArray(alerts) ? alerts : []).forEach(a => box.appendChild(alertItem(a, true)));
-  loadAlerts(); loadEvents();
+  loadAlerts(); loadEvents(); renderCharts();
 }
 function alertItem(a, compact) {
   const d = el("div", "item " + esc(a.severity));
@@ -146,10 +146,112 @@ async function doFileSearch() {
   const r = await api("/api/files/search?q=" + encodeURIComponent(q) + "&limit=100");
   $("#fileout").textContent = `# ${r.count} via ${r.source} (journalled)\n` + (r.results || []).join("\n");
 }
+document.addEventListener("click", e => {
+  if (e.target && e.target.id === "triagebtn") renderTriage($("#triageq").value.trim());
+});
+document.addEventListener("keydown", e => {
+  if (e.target && e.target.id === "triageq" && e.key === "Enter") renderTriage(e.target.value.trim());
+});
 $("#filebtn").addEventListener("click", doFileSearch);
 $("#fileq").addEventListener("keydown", e => { if (e.key === "Enter") doFileSearch(); });
 $("#capstart").addEventListener("click", async () => { $("#capout").textContent = JSON.stringify(await api("/api/capture/start", { method: "POST", body: JSON.stringify({ duration_sec: Number($("#capdur").value), iface: $("#capiface").value }) }), null, 2); });
 $("#capstop").addEventListener("click", async () => { $("#capout").textContent = JSON.stringify(await api("/api/capture/stop", { method: "POST", body: "{}" }), null, 2); });
+
+// ---- visual charts (inline SVG/CSS, no external deps) ----
+const SEVCOLORS = { critical: "#ff6b6b", error: "#ff6b6b", warning: "#ffb454", info: "#7cc7ff", debug: "#8fa3b8" };
+function donut(el, items, centerLabel) {
+  const total = items.reduce((a, x) => a + x.count, 0);
+  if (!total) { el.innerHTML = '<div class="donutlabel">none</div>'; return; }
+  const r = 52, c = 2 * Math.PI * r; let acc = 0, segs = "";
+  for (const it of items) {
+    const len = (it.count / total) * c;
+    segs += `<circle cx="70" cy="70" r="${r}" fill="none" stroke="${SEVCOLORS[it.name] || "#8fa3b8"}" stroke-width="17" stroke-dasharray="${len} ${c - len}" stroke-dashoffset="${-acc}" transform="rotate(-90 70 70)"/>`;
+    acc += len;
+  }
+  el.innerHTML = `<svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="severity breakdown">${segs}</svg>
+    <div class="donutlabel">${total} ${esc(centerLabel)}</div>
+    <div class="legend">${items.map(i => `<span style="--c:${SEVCOLORS[i.name] || "#8fa3b8"}">${esc(i.name)} ${i.count}</span>`).join("")}</div>`;
+}
+function hbars(el, items) {
+  if (!items.length) { el.innerHTML = '<div class="muted">no data</div>'; return; }
+  const max = Math.max(...items.map(i => i.count), 1);
+  el.innerHTML = '<div class="bars">' + items.slice(0, 10).map(i =>
+    `<div class="bar"><span>${esc(i.name)}</span><span class="track"><span class="fill" style="display:block;width:${Math.max(3, Math.sqrt(i.count / max) * 100)}%"></span></span><b>${i.count}</b></div>`).join("") + "</div>";
+}
+function activity(el, hours) {
+  const max = Math.max(...hours.map(h => h.count), 1);
+  el.innerHTML = '<div class="bars24">' + hours.map(h =>
+    `<div class="col" title="${esc(h.hour)}: ${h.count}" style="height:${Math.max(3, Math.sqrt(h.count / max) * 100)}%"></div>`).join("") +
+    `</div><div class="donutlabel">${esc(hours[0]?.hour || "")} → ${esc(hours[hours.length - 1]?.hour || "")} · peak ${max}/h (sqrt scale)</div>`;
+}
+function fmtBytes(b) {
+  if (!b) return "0 B";
+  const u = ["B", "KiB", "MiB", "GiB"]; let i = 0, v = +b;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return `${v.toFixed(v >= 10 ? 0 : 1)} ${u[i]}`;
+}
+function tiles(el, items, primary, sub) {
+  if (!items.length) { el.innerHTML = '<div class="muted">none yet</div>'; return; }
+  el.innerHTML = items.map(i => {
+    const name = i.name || "?";
+    const chip = esc((name.replace(/^.*\//, "")[0] || "?").toUpperCase());
+    return `<div class="tile"><div class="chip">${chip}</div>
+      <div><div class="tname">${esc(name)}</div><div class="tsub">${esc(sub(i))}</div></div>
+      <div class="tcount">${esc(primary(i))}</div></div>`;
+  }).join("");
+}
+async function renderTriage(q) {
+  const out = $("#triageout"); if (!q) return;
+  out.textContent = "investigating…";
+  const events = await api("/api/events?q=" + encodeURIComponent(q) + "&limit=60");
+  const list = Array.isArray(events) ? events : [];
+  const cats = {}, warns = list.filter(e => e.severity === "warning").length;
+  list.forEach(e => { cats[e.category] = (cats[e.category] || 0) + 1; });
+  const chips = Object.entries(cats).sort((a, b) => b[1] - a[1]).slice(0, 5)
+    .map(([k, v]) => `<span class="pill">${esc(k)} ${v}</span>`).join(" ");
+  out.innerHTML = `<div><b>${list.length} events</b> matching “${esc(q)}” · ${warns} warning-severity</div>
+    <div class="row">${chips || '<span class="muted">no category signals</span>'}</div>` +
+    list.slice(0, 12).map(e => `<div>• ${esc(e.event_type)} — ${esc((e.details && e.details.message) || JSON.stringify(e.target || {})).slice(0, 170)}</div>`).join("");
+  const link = $("#triageexport");
+  link.style.display = "";
+  link.href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ query: q, exported_at: new Date().toISOString(), events: list }, null, 2));
+  link.download = "zeitgeist-triage.json";
+}
+function renderBanner(s) {
+  const el = $("#alertbanner");
+  const items = s.alert_severities_open || [];
+  const total = items.reduce((a, x) => a + x.count, 0);
+  if (!total) {
+    el.className = "alertbanner ok";
+    el.innerHTML = `<b>✓ All clear</b> — no open alerts. <span class="muted">Collector healthy, nothing hidden detected.</span>`;
+    return;
+  }
+  el.className = "alertbanner";
+  const parts = items.map(i => `<span class="sev-${esc(i.name)}">${i.count} ${esc(i.name)}</span>`).join(" · ");
+  el.innerHTML = `<b>⚠ ${total} open alert${total === 1 ? "" : "s"}</b> &nbsp;${parts} &nbsp;—&nbsp; <a href="#" id="banner-alerts">View all</a>
+    <div class="muted">Start with Rapid triage below, or open the Alerts tab to acknowledge/resolve.</div>`;
+  const a = el.querySelector("#banner-alerts");
+  if (a) a.addEventListener("click", ev => { ev.preventDefault(); document.querySelector('[data-tab="alerts"]').click(); });
+}
+function toplist(el, items) {
+  if (!items.length) { el.innerHTML = '<div class="muted">none yet — start a capture (Network tab)</div>'; return; }
+  el.innerHTML = '<div class="toplist">' + items.map(i =>
+    `<div><span>${esc(i.name)}</span><b>${i.count}</b></div>`).join("") + "</div>";
+}
+async function renderCharts() {
+  try {
+    const s = await api("/api/stats");
+    renderBanner(s);
+    donut($("#chart-severity"), s.alert_severities_open || [], "open");
+    hbars($("#chart-category"), s.categories || []);
+    activity($("#chart-activity"), s.hourly_24h || []);
+    toplist($("#top-dns"), s.top_dns || []);
+    toplist($("#top-auth"), s.auth || []);
+    tiles($("#tiles-dest"), (s.top_destinations || []).slice(0, 6), i => fmtBytes(i.bytes), i => `${i.count} flow events captured`);
+    tiles($("#tiles-exec"), (s.top_exec || []).slice(0, 6), i => i.count, () => "executions (audit)");
+  } catch (e) { /* charts are best-effort */ }
+}
+if (typeof window !== "undefined") { const _r = refresh; window.__zgRefresh = _r; }
 
 // live SSE
 try {

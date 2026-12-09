@@ -34,3 +34,31 @@ footer{color:var(--mut);padding:14px 16px;border-top:1px solid var(--line)}
 #tokenbar.show{display:block}
 .catgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
 small{color:var(--mut)}
+.donut{width:150px;height:150px;border-radius:50%;margin:12px auto;position:relative}
+.donut::after{content:"";position:absolute;inset:38px;background:var(--card);border-radius:50%}
+.donutlabel{text-align:center;color:var(--mut)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+.legend span::before{content:"■ ";color:var(--c,#888)}
+.bars{display:flex;flex-direction:column;gap:5px;margin-top:10px}
+.bar{display:grid;grid-template-columns:110px 1fr 44px;gap:8px;align-items:center;font-size:12px}
+.bar .track{background:#0f141c;border-radius:6px;height:14px;overflow:hidden}
+.bar .fill{background:var(--acc);height:100%}
+.bars24{display:flex;align-items:flex-end;gap:2px;height:90px;margin-top:12px}
+.bars24 .col{flex:1;background:var(--acc);min-height:2px;border-radius:2px 2px 0 0}
+.toplist{margin-top:8px;font-size:12.5px}
+.toplist div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:3px 0;gap:10px}
+.toplist b{color:var(--acc)}
+.alertbanner{margin:14px 0 0;padding:14px 16px;border-radius:12px;border:1px solid #7f2d2d;background:linear-gradient(90deg,#3a1216,#2b1a10 60%,#141a22)}
+.alertbanner.ok{border-color:#14532d;background:linear-gradient(90deg,#0f2a1a,#141a22)}
+.alertbanner b{font-size:16px}
+.alertbanner .sev-warn{color:var(--warn)} .alertbanner .sev-info{color:var(--acc)}
+.alertbanner a{color:var(--acc)}
+.triage input{flex:1;min-width:200px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.tile{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px;background:#0f141c}
+.tile .chip{flex:0 0 34px;width:34px;height:34px;border-radius:9px;background:#1b2635;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--acc)}
+.tile .tname{font-weight:700;font-size:13px;word-break:break-all}
+.tile .tsub{color:var(--mut);font-size:12px}
+.tile .tcount{margin-left:auto;text-align:right;font-weight:800;color:#2dd4bf}
+.tile .tcount.bad{color:#fb923c}
+@media (max-width:700px){.tiles{grid-template-columns:1fr}}

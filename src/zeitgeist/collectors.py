@@ -469,6 +469,55 @@ def collect_system(store):
     return n
 
 
+def gateway_mac():
+    rc, out, _ = run(["ip", "neigh", "show", "192.168.50.1"])
+    m = re.search(r"lladdr\s+([0-9a-f:]{17})", out or "")
+    return m.group(1).lower() if m else None
+
+
+def neighbours():
+    rc, out, _ = run(["ip", "neigh", "show"])
+    found = []
+    for line in (out or "").splitlines():
+        parts = line.split()
+        if parts:
+            found.append(parts[0])
+    return found
+
+
+def collect_network_baseline(store):
+    """Gateway MAC drift + new ARP neighbours. First run learns the baseline."""
+    n = 0
+    mac = gateway_mac()
+    if mac:
+        known = store.kv_get("gateway_mac")
+        if not known:
+            store.kv_set("gateway_mac", mac)
+            store.add_event(source="ip-neigh", category="network", event_type="net.gateway_baseline",
+                            severity="info", target={"ip": "192.168.50.1", "mac": mac},
+                            details={"note": "baseline learned on first observation"})
+            n += 1
+        elif known.lower() != mac.lower():
+            store.add_event(source="ip-neigh", category="network", event_type="net.gateway_mac_changed",
+                            severity="warning", target={"ip": "192.168.50.1", "mac": mac},
+                            details={"previous_mac": known, "note": "possible ARP spoof / gateway replaced"})
+            store.kv_set("gateway_mac", mac)
+            n += 1
+    known_nb = set(filter(None, (store.kv_get("known_neighbours") or "").split(",")))
+    current = set(neighbours())
+    if not known_nb and current:
+        store.kv_set("known_neighbours", ",".join(sorted(current)))
+    else:
+        for ip in sorted(current - known_nb):
+            store.add_event(source="ip-neigh", category="network", event_type="net.neighbour_new",
+                            severity="info", target={"ip": ip},
+                            details={"note": "new ARP neighbour seen (baseline update)"})
+            n += 1
+        if current - known_nb:
+            store.kv_set("known_neighbours", ",".join(sorted(known_nb | current)))
+    return n
+
+
 def doctor():
     checks = {}
     for name, cmd in {
