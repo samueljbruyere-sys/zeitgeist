@@ -6,8 +6,25 @@
 #   scripts/zg-sudo --check        # exit 0 if sudo will work without prompting
 set -euo pipefail
 
-SVC="zeitgeist-sudo"; USER_NAME="${USER:-saulson}"
-FILE="${XDG_DATA_HOME:-$HOME/.local/share}/zeitgeist/.sudo.pass"
+SVC="zeitgeist-sudo"
+# Desktop user matters when invoked from a root shell: $HOME/$USER point at root,
+# but the credential lives under the desktop user's home/session.
+DESKTOP_USER=""
+if [[ "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+  DESKTOP_USER="$SUDO_USER"
+elif [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+  DESKTOP_USER="$(getent passwd 1000 | cut -d: -f1)"; [[ -n "$DESKTOP_USER" ]] || DESKTOP_USER="saulson"
+else
+  DESKTOP_USER="${USER:-$(id -un)}"
+fi
+USER_NAME="$DESKTOP_USER"
+DESKTOP_UID="$(id -u "$DESKTOP_USER" 2>/dev/null || echo 1000)"
+DESKTOP_HOME="$(getent passwd "$DESKTOP_USER" | cut -d: -f6)"; [[ -n "$DESKTOP_HOME" ]] || DESKTOP_HOME="/home/$DESKTOP_USER"
+if [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" && -S "/run/user/$DESKTOP_UID/bus" ]]; then
+  export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$DESKTOP_UID/bus"
+  export XDG_RUNTIME_DIR="/run/user/$DESKTOP_UID"
+fi
+FILE="$DESKTOP_HOME/.local/share/zeitgeist/.sudo.pass"
 
 if [[ "${1:-}" == "--check" ]]; then
   sudo -n true 2>/dev/null && exit 0
