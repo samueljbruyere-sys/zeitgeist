@@ -63,7 +63,8 @@ def classify_journal(e: dict):
         return pick("polkit", "polkit.decision", sev)
     if "audit" in blob:
         return pick("process", "audit.event", "info")
-    if re.search(r"failed|error|panic|oops", blob) and ("service" in blob or unit.endswith(".service")):
+    if re.search(r"Failed with result|status=[1-9]\d*/|main process exited.*FAILURE", msg) and (
+            "service" in blob or unit.endswith(".service")):
         return pick("service", "svc.failed", "warning")
     if "kernel" == ident or e.get("_TRANSPORT") == "kernel":
         return pick("system", "kernel.message", "info")
@@ -462,8 +463,9 @@ def failed_units():
 def collect_system(store):
     n = 0
     for u in failed_units():
+        toks = [t for t in u.split() if t != "●"]
         store.add_event(source="systemctl", category="service", event_type="svc.failed",
-                        severity="warning", target={"unit": u.split()[0] if u.split() else u},
+                        severity="warning", target={"unit": toks[0] if toks else u},
                         details={"line": u})
         n += 1
     return n
