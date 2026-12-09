@@ -545,6 +545,11 @@ WATCHLIST = [
     "/usr/bin/ippeveprinter", "/usr/bin/ippfind", "/usr/bin/ipptool", "/var/log/old",
     # sentinels (exist today; pam.d/cups currently has all lines commented out)
     "/etc/pam.d/cups", "/etc/cups/cups-files.conf",
+    # OpenTunnel identity + opencode service config (remote-access enablement tripwire)
+    "/home/saulson/.local/share/opentunnel/default/tunnel.json",
+    "/home/saulson/.local/share/opentunnel/default/token",
+    "/home/saulson/.local/share/opentunnel/default/certificate.pem",
+    "/home/saulson/.config/opencode/service.json",
 ]
 
 
@@ -582,6 +587,8 @@ def collect_watchlist(store, paths=None):
         previous = {}
     changes = 0
     for p in paths:
+        if p not in previous:
+            continue  # newly added to watchlist: learn silently, no false change
         was, now = previous.get(p, {}), current[p]
         if not was.get("exists") and now["exists"]:
             store.add_event(source="watchlist", category="file", event_type="file.reappeared",
