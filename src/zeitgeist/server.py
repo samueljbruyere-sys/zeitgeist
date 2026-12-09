@@ -106,6 +106,10 @@ class App:
             except Exception as e:  # noqa: BLE001
                 health["network_baseline_error"] = str(e)
             try:
+                health["watchlist"] = collectors.collect_watchlist(self.store)
+            except Exception as e:  # noqa: BLE001
+                health["watchlist_error"] = str(e)
+            try:
                 health["alerts"] = rules_mod.run_rules(self.store, sockets=socks)
             except Exception as e:  # noqa: BLE001
                 health["rules_error"] = str(e)

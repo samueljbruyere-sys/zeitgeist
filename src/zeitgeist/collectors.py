@@ -518,6 +518,90 @@ def collect_network_baseline(store):
     return n
 
 
+# ---------------------------------------------------------------- watchlist (hunt artifacts)
+# Package files found missing on 2026-12-08 (see baseline integrity report).
+# We deliberately do NOT reinstall them yet: if anything replaces them,
+# Zeitgeist sees it. Sentinels at the end exist today and must not change silently.
+WATCHLIST = [
+    "/usr/bin/ip6tables", "/usr/bin/ip6tables-apply", "/usr/bin/ip6tables-legacy",
+    "/usr/bin/ip6tables-legacy-restore", "/usr/bin/ip6tables-legacy-save", "/usr/bin/ip6tables-nft",
+    "/usr/bin/ip6tables-nft-restore", "/usr/bin/ip6tables-nft-save", "/usr/bin/ip6tables-restore",
+    "/usr/bin/ip6tables-restore-translate", "/usr/bin/ip6tables-save", "/usr/bin/ip6tables-translate",
+    "/usr/bin/ip6tables-xml", "/usr/bin/iptables", "/usr/bin/iptables-apply", "/usr/bin/iptables-legacy",
+    "/usr/bin/iptables-legacy-restore", "/usr/bin/iptables-legacy-save", "/usr/bin/iptables-nft",
+    "/usr/bin/iptables-nft-restore", "/usr/bin/iptables-nft-save", "/usr/bin/iptables-restore",
+    "/usr/bin/iptables-restore-translate", "/usr/bin/iptables-save", "/usr/bin/iptables-translate",
+    "/usr/bin/iptables-xml", "/usr/bin/xtables-legacy-multi", "/usr/bin/xtables-monitor",
+    "/usr/bin/xtables-nft-multi",
+    "/etc/ufw/after.init", "/etc/ufw/after.rules", "/etc/ufw/after6.rules", "/etc/ufw/before.init",
+    "/etc/ufw/before.rules", "/etc/ufw/before6.rules", "/etc/ufw/sysctl.conf", "/etc/ufw/ufw.conf",
+    "/etc/ufw/user.rules", "/etc/ufw/user6.rules",
+    "/etc/fonts/fonts.conf", "/etc/fonts/conf.d/README", "/etc/gdb/gdbinit",
+    "/etc/logrotate.d/cups", "/etc/logrotate.d/bootlog", "/etc/logrotate.d/snapper",
+    "/etc/man_db.conf", "/etc/mdadm.conf", "/etc/nftables.conf",
+    "/etc/security/namespace.conf", "/etc/security/namespace.init",
+    "/usr/bin/ippeveprinter", "/usr/bin/ippfind", "/usr/bin/ipptool", "/var/log/old",
+    # sentinels (exist today; pam.d/cups currently has all lines commented out)
+    "/etc/pam.d/cups", "/etc/cups/cups-files.conf",
+]
+
+
+def _watch_state(path: str) -> dict:
+    import hashlib as _hl
+    p = Path(path)
+    try:
+        st = p.stat()
+    except Exception:
+        return {"exists": False}
+    sha = None
+    if st.st_size <= 2_000_000:
+        try:
+            sha = _hl.sha256(p.read_bytes()).hexdigest()[:16]
+        except Exception:
+            sha = None
+    return {"exists": True, "mtime": int(st.st_mtime), "size": st.st_size, "sha256_16": sha}
+
+
+def collect_watchlist(store, paths=None):
+    """Baseline on first run; afterwards alert on appear/disappear/change."""
+    paths = paths or WATCHLIST
+    raw = store.kv_get("watchlist_state")
+    current = {p: _watch_state(p) for p in paths}
+    if not raw:
+        store.kv_set("watchlist_state", json.dumps(current))
+        missing = [p for p, s in current.items() if not s["exists"]]
+        store.add_event(source="watchlist", category="file", event_type="file.watch_baseline",
+                        severity="info", target={"count_missing": len(missing), "count_watched": len(paths)},
+                        details={"missing": missing[:50]})
+        return {"baseline": True, "missing": len(missing), "watched": len(paths), "changes": 0}
+    try:
+        previous = json.loads(raw)
+    except Exception:
+        previous = {}
+    changes = 0
+    for p in paths:
+        was, now = previous.get(p, {}), current[p]
+        if not was.get("exists") and now["exists"]:
+            store.add_event(source="watchlist", category="file", event_type="file.reappeared",
+                            severity="warning", target={"path": p},
+                            details={"state": now, "previous": was})
+            changes += 1
+        elif was.get("exists") and not now["exists"]:
+            store.add_event(source="watchlist", category="file", event_type="file.disappeared",
+                            severity="warning", target={"path": p},
+                            details={"previous": was})
+            changes += 1
+        elif was.get("exists") and now["exists"] and (
+                was.get("mtime") != now.get("mtime") or was.get("sha256_16") != now.get("sha256_16")):
+            store.add_event(source="watchlist", category="file", event_type="file.watch_changed",
+                            severity="warning" if p.startswith("/etc/pam") else "info",
+                            target={"path": p}, details={"state": now, "previous": was})
+            changes += 1
+    store.kv_set("watchlist_state", json.dumps(current))
+    return {"baseline": False, "missing": sum(1 for s in current.values() if not s["exists"]),
+            "watched": len(paths), "changes": changes}
+
+
 def doctor():
     checks = {}
     for name, cmd in {

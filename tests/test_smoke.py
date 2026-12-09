@@ -139,6 +139,26 @@ class TestIntrusionFindings(unittest.TestCase):
             self.assertIn("93.184.216.34", dests[0]["title"])
 
 
+class TestWatchlist(unittest.TestCase):
+    def test_baseline_then_reappearance(self):
+        with tempfile.TemporaryDirectory() as td:
+            s = Store(Path(td) / "t.db")
+            target = Path(td) / "missing.conf"
+            sentinel = Path(td) / "pam.conf"
+            sentinel.write_text("auth required pam_unix.so\n")
+            r1 = collectors.collect_watchlist(s, paths=[str(target), str(sentinel)])
+            self.assertTrue(r1["baseline"])
+            self.assertEqual(r1["missing"], 1)
+            r2 = collectors.collect_watchlist(s, paths=[str(target), str(sentinel)])
+            self.assertEqual(r2["changes"], 0)
+            target.write_text("restored!\n")
+            r3 = collectors.collect_watchlist(s, paths=[str(target), str(sentinel)])
+            self.assertEqual(r3["changes"], 1)
+            rows = [e for e in s.query_events(category="file") if e["event_type"] == "file.reappeared"]
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["target"]["path"], str(target))
+
+
 class TestPolkitSim(unittest.TestCase):
     def test_simulate_exec(self):
         subject = {"user": "saulson", "pid": 123, "groups": ["saulson", "wheel"],
