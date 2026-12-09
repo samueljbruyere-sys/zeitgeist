@@ -1,0 +1,36 @@
+:root{--bg:#0c0f14;--card:#141a22;--line:#243044;--txt:#d7e0ea;--mut:#8fa3b8;--acc:#7cc7ff;--warn:#ffb454;--bad:#ff6b6b;--ok:#7ee2a0}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+.brand{font-weight:700;font-size:17px}
+.sub{color:var(--mut)}
+.spacer{flex:1}
+.pill{border:1px solid var(--line);border-radius:99px;padding:2px 10px;color:var(--mut)}
+.pill.warn{color:var(--warn);border-color:var(--warn)}
+.pill.ok{color:var(--ok);border-color:var(--ok)}
+button{background:#1b2635;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+input,select{background:#0f141c;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+nav#tabs{display:flex;gap:6px;padding:10px 16px;flex-wrap:wrap}
+nav#tabs button.active{background:var(--acc);color:#06202f;font-weight:700}
+main{padding:0 16px 30px;max-width:1200px}
+.tab{display:none}.tab.active{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:14px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.stat .n{font-size:26px;font-weight:800}
+.stat .l{color:var(--mut)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
+.item.warning{border-left:4px solid var(--warn)}
+.item.info{border-left:4px solid var(--line)}
+.muted{color:var(--mut)}
+code{background:#0f141c;padding:1px 6px;border-radius:6px}
+pre{background:#0f141c;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;max-height:420px;white-space:pre-wrap}
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+footer{color:var(--mut);padding:14px 16px;border-top:1px solid var(--line)}
+#tokenbar{display:none}
+#tokenbar.show{display:block}
+.catgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+small{color:var(--mut)}

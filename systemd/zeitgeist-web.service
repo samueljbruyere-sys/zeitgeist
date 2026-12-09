@@ -1,0 +1,21 @@
+[Unit]
+Description=Zeitgeist web dashboard (unprivileged proxy view)
+After=zeitgeist-collector.service
+Documentation=file:///usr/lib/zeitgeist/README.md
+
+[Service]
+Type=simple
+User=saulson
+Environment=PYTHONPATH=/usr/lib/zeitgeist
+Environment=ZEITGEIST_DB=/var/lib/zeitgeist/zeitgeist.db
+ExecStart=/usr/bin/python3 -m zeitgeist.server --host 127.0.0.1 --port 8766
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/saulson/.local/share/zeitgeist
+
+[Install]
+WantedBy=multi-user.target

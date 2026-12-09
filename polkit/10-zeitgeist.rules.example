@@ -1,0 +1,23 @@
+// Zeitgeist polkit rules — example, installed to /etc/polkit-1/rules.d/10-zeitgeist.rules
+// polkitd watches this directory: edits apply instantly, no restart.
+// Rules run in lexical order; the first non-null return wins.
+// This example changes nothing by default. Uncomment to experiment, then
+// verify in the dashboard's Polkit simulator before relying on it.
+//
+// Allow your own session to apply Zeitgeist's firewall without a password
+// prompt every time (still requires being the session owner):
+//
+// polkit.addRule(function(action, subject) {
+//   if (action.id == "org.zeitgeist.firewall.apply" &&
+//       subject.user == "saulson" && subject.local && subject.active) {
+//     return polkit.Result.YES;
+//   }
+// });
+//
+// Deny a dangerous action outright for everyone except root (root is always allowed):
+//
+// polkit.addRule(function(action, subject) {
+//   if (action.id.indexOf("org.freedesktop.udisks2.format") == 0) {
+//     return polkit.Result.NO;
+//   }
+// });

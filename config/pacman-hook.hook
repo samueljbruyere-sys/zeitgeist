@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Recording package transaction in Zeitgeist…
+When = PostTransaction
+Exec = /usr/bin/python3 -c "import sys; sys.path.insert(0,'/usr/lib/zeitgeist'); from zeitgeist.store import Store; from zeitgeist.collectors import collect_packages; s=Store('/var/lib/zeitgeist/zeitgeist.db'); collect_packages(s, tail_lines=50)"

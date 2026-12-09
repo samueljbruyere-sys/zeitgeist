@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD polkit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<!--
+  Zeitgeist's own actions. Defaults: admin authentication required.
+  The polkit console in the dashboard explains these live.
+-->
+<policyconfig>
+  <vendor>Zeitgeist</vendor>
+  <vendor_url>https://example.invalid/zeitgeist</vendor_url>
+
+  <action id="org.zeitgeist.firewall.apply">
+    <description>Apply Zeitgeist firewall ruleset</description>
+    <message>Authentication is required to apply Zeitgeist firewall rules</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.zeitgeist.capture.start">
+    <description>Start on-demand packet capture</description>
+    <message>Authentication is required to start packet capture</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.zeitgeist.service.manage">
+    <description>Manage a systemd unit via Zeitgeist</description>
+    <message>Authentication is required to manage a service via Zeitgeist</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+
+  <action id="org.zeitgeist.snapshot.create">
+    <description>Create a system snapshot via Zeitgeist</description>
+    <message>Authentication is required to create a snapshot</message>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

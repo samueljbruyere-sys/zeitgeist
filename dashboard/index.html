@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zeitgeist — host security</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">◉ Zeitgeist</div>
+  <div class="sub">single-host SIEM · hidden == anomalous</div>
+  <div class="spacer"></div>
+  <span id="conn" class="pill">connecting…</span>
+  <span id="alertbadge" class="pill warn">alerts: …</span>
+  <button id="refresh">Refresh</button>
+</header>
+
+<div id="tokenbar" class="card">
+  <b>Session token</b> — paste the token from <code>~/.local/share/zeitgeist/token</code> once.
+  It is only used to unlock action buttons on this browser; it is not your sudo password.
+  <input id="tokeninput" type="password" placeholder="token" autocomplete="off">
+  <button id="tokensubmit">Unlock</button>
+  <span id="tokenstate"></span>
+</div>
+
+<nav id="tabs">
+  <button data-tab="overview" class="active">Overview</button>
+  <button data-tab="alerts">Alerts</button>
+  <button data-tab="timeline">Timeline</button>
+  <button data-tab="network">Network</button>
+  <button data-tab="packages">Packages</button>
+  <button data-tab="polkit">Polkit</button>
+  <button data-tab="system">System</button>
+</nav>
+
+<main>
+  <section id="tab-overview" class="tab active">
+    <div class="grid" id="overviewgrid"></div>
+    <h2>Recent alerts</h2><div id="recentalerts"></div>
+  </section>
+
+  <section id="tab-alerts" class="tab">
+    <div class="row">
+      <select id="alertfilter">
+        <option value="open">Open</option><option value="">All</option>
+        <option value="ack">Acknowledged</option><option value="resolved">Resolved</option>
+      </select>
+      <button id="collectbtn">Collect now</button>
+    </div>
+    <div id="alertslist"></div>
+  </section>
+
+  <section id="tab-timeline" class="tab">
+    <div class="row">
+      <input id="searchq" placeholder="search events… (e.g. sudo, cups, dns)">
+      <select id="catfilter">
+        <option value="">all categories</option><option>network</option><option>auth</option>
+        <option>package</option><option>service</option><option>polkit</option>
+        <option>system</option><option>process</option><option>file</option>
+      </select>
+      <button id="searchbtn">Search</button>
+    </div>
+    <div id="eventslist"></div>
+  </section>
+
+  <section id="tab-network" class="tab">
+    <h2>Listening sockets <small>(unattributed without root)</small></h2>
+    <div id="sockets"></div>
+    <h2>On-demand capture</h2>
+    <div class="card">
+      Capture is <b>off by default</b>. Start it when you want packets; the Debian box can take over long-term capture later.
+      <div class="row">
+        <label>seconds <input id="capdur" type="number" value="300" min="10" max="86400"></label>
+        <label>iface <input id="capiface" value="any"></label>
+        <button id="capstart">Start capture</button>
+        <button id="capstop">Stop</button>
+      </div>
+      <pre id="capout"></pre>
+    </div>
+  </section>
+
+  <section id="tab-packages" class="tab">
+    <div id="pkginv"></div>
+    <div class="row">
+      <input id="pkgname" value="cups" placeholder="package name">
+      <button id="pkgcheck">Check missing files</button>
+    </div>
+    <pre id="pkgout"></pre>
+  </section>
+
+  <section id="tab-polkit" class="tab">
+    <p class="muted">Every polkit action and rule on this machine, categorized.
+    <b>Simulated</b> results run the real rule files in <code>gjs</code> with a faithful mock;
+    <code>spawn()</code> is recorded, never executed. The authoritative answer is polkitd itself (<code>pkcheck</code>).</p>
+    <div id="polkitcats"></div>
+    <h2>Simulate a decision</h2>
+    <div class="row">
+      <input id="simaction" value="org.freedesktop.systemd1.manage-units" size="52">
+      <button id="simbtn">Simulate for my session</button>
+    </div>
+    <pre id="simout"></pre>
+    <h2>Actions <small>(click to load details)</small></h2>
+    <input id="polkitfilter" placeholder="filter actions…">
+    <div id="polkitactions"></div>
+    <h2>Rule files (in polkitd order)</h2>
+    <div id="polkitrules"></div>
+  </section>
+
+  <section id="tab-system" class="tab">
+    <button id="doctorbtn">Run doctor</button>
+    <pre id="doctorout">Not run yet.</pre>
+  </section>
+</main>
+
+<footer>Loopback only · no external resources · collector runs at your privilege level for now; root service comes with bootstrap.</footer>
+<script src="/app.js"></script>
+</body>
+</html>

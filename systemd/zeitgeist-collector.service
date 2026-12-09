@@ -1,0 +1,33 @@
+[Unit]
+Description=Zeitgeist collector (root) — collects, stores, correlates
+After=network.target systemd-journald.service
+Documentation=file:///usr/lib/zeitgeist/README.md
+
+[Service]
+Type=simple
+User=root
+Environment=PYTHONPATH=/usr/lib/zeitgeist
+Environment=ZEITGEIST_DB=/var/lib/zeitgeist/zeitgeist.db
+Environment=ZEITGEIST_CAPTURE_DIR=/var/lib/zeitgeist/captures
+ExecStart=/usr/bin/python3 -m zeitgeist.server --host 127.0.0.1 --port 8765 --collect
+Restart=on-failure
+RestartSec=5
+# Hardening: collector only needs local sockets, /proc, journal reads.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/zeitgeist /etc/zeitgeist
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK AF_PACKET
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_NET_RAW CAP_NET_ADMIN
+AmbientCapabilities=CAP_DAC_READ_SEARCH CAP_NET_RAW CAP_NET_ADMIN
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictNamespaces=yes
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

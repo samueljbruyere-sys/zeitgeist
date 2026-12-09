@@ -1,0 +1,22 @@
+# Zeitgeist nftables starter ruleset (reference only — NOT auto-loaded).
+# Load manually after review:  sudo nft -f config/nft-zeitgeist.nft
+# Coexists note: Docker on Arch expects iptables-nft; this file uses nft directly.
+#define LAN_IF "eno1"
+#define LAN_NET { 192.168.50.0/24 }
+
+table inet zeitgeist {
+    chain input {
+        type filter hook input priority filter; policy drop;
+        iif "lo" accept
+        ct state established,related accept
+        iifname $LAN_IF ip saddr $LAN_NET tcp dport 631 accept comment "CUPS from LAN (remove if unused)"
+        ip protocol icmp accept
+        log prefix "zeitgeist-input-drop: " level info
+    }
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+    }
+    chain output {
+        type filter hook output priority filter; policy accept;
+    }
+}

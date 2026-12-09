@@ -1,0 +1,16 @@
+# Zeitgeist audit rules (vetted starter set). Load: augenrules --load
+# Process execution + network connects for attribution. Not a full CIS set.
+-a always,exit -F arch=b64 -S execve -k zeitgeist_exec
+-a always,exit -F arch=b32 -S execve -k zeitgeist_exec
+-a always,exit -F arch=b64 -S connect -k zeitgeist_connect
+-a always,exit -F arch=b64 -S bind -k zeitgeist_bind
+-a always,exit -F arch=b64 -S listen -k zeitgeist_listen
+-w /etc/sudoers -p wa -k zeitgeist_config
+-w /etc/sudoers.d -p wa -k zeitgeist_config
+-w /etc/polkit-1/rules.d -p wa -k zeitgeist_config
+-w /etc/pam.d -p wa -k zeitgeist_config
+-w /etc/systemd/system -p wa -k zeitgeist_config
+-w /usr/lib/systemd/system -p wa -k zeitgeist_config
+-w /etc/udev/rules.d -p wa -k zeitgeist_config
+-w /etc/ld.so.preload -p wa -k zeitgeist_config
+-w /var/lib/pacman/local -p wa -k zeitgeist_pkgdb
