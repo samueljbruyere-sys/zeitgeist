@@ -77,7 +77,8 @@ or enable auditd unless you pass the flags.
 | Detection rules v1 | ✅ |
 | Loopback dashboard + SSE + token-gated actions | ✅ |
 | Polkit explainer: 284 actions, categories, rule files, gjs simulator | ✅ |
-| On-demand packet capture (root + tcpdump; fails closed with a reason) | ✅ stub-safe |
+| On-demand packet capture (root + tcpdump) + pcap parser (`net.dns`/`net.flow` events) | ✅ |
+| File search: plocate index + walk fallback, every search journalled; `fsearch` GUI (extra repo) | ✅ |
 | auditd source, flow attribution, packet archive | ⏳ phase 2 (bootstrap flag ready) |
 | Vetted actions behind polkit (firewall, service mgmt, snapshots) | ⏳ phase 5 (preview API ready) |
 | Router (Debian box) syslog/observer mode | ⏳ phase 6 |
