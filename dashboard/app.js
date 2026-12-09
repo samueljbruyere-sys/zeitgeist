@@ -140,6 +140,14 @@ $("#alertfilter").addEventListener("change", loadAlerts);
 $("#refresh").addEventListener("click", refresh);
 $("#doctorbtn").addEventListener("click", async () => { $("#doctorout").textContent = "running…"; $("#doctorout").textContent = JSON.stringify(await api("/api/system/doctor"), null, 2); });
 $("#pkgcheck").addEventListener("click", async () => { $("#pkgout").textContent = JSON.stringify(await api("/api/packages/check?pkg=" + encodeURIComponent($("#pkgname").value.trim())), null, 2); });
+async function doFileSearch() {
+  const q = $("#fileq").value.trim(); if (!q) return;
+  $("#fileout").textContent = "searching…";
+  const r = await api("/api/files/search?q=" + encodeURIComponent(q) + "&limit=100");
+  $("#fileout").textContent = `# ${r.count} via ${r.source} (journalled)\n` + (r.results || []).join("\n");
+}
+$("#filebtn").addEventListener("click", doFileSearch);
+$("#fileq").addEventListener("keydown", e => { if (e.key === "Enter") doFileSearch(); });
 $("#capstart").addEventListener("click", async () => { $("#capout").textContent = JSON.stringify(await api("/api/capture/start", { method: "POST", body: JSON.stringify({ duration_sec: Number($("#capdur").value), iface: $("#capiface").value }) }), null, 2); });
 $("#capstop").addEventListener("click", async () => { $("#capout").textContent = JSON.stringify(await api("/api/capture/stop", { method: "POST", body: "{}" }), null, 2); });
 

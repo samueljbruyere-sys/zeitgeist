@@ -31,6 +31,7 @@
   <button data-tab="network">Network</button>
   <button data-tab="packages">Packages</button>
   <button data-tab="polkit">Polkit</button>
+  <button data-tab="files">Files</button>
   <button data-tab="system">System</button>
 </nav>
 
@@ -105,6 +106,17 @@
     <div id="polkitactions"></div>
     <h2>Rule files (in polkitd order)</h2>
     <div id="polkitrules"></div>
+  </section>
+
+  <section id="tab-files" class="tab">
+    <p class="muted">Indexed by plocate (updated daily) with a home-walk fallback.
+    Every search here is <b>journalled</b> as a <code>file.search</code> event.
+    GUI alternative: <code>fsearch</code> (installed).</p>
+    <div class="row">
+      <input id="fileq" placeholder="filename…" size="40">
+      <button id="filebtn">Search</button>
+    </div>
+    <pre id="fileout">No search yet.</pre>
   </section>
 
   <section id="tab-system" class="tab">

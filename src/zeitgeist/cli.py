@@ -31,6 +31,7 @@ def main(argv=None):
     p = sub.add_parser("alerts"); p.add_argument("--all", action="store_true"); p.add_argument("--limit", type=int, default=50)
     p = sub.add_parser("search"); p.add_argument("q"); p.add_argument("--limit", type=int, default=50)
     p = sub.add_parser("tail"); p.add_argument("--category"); p.add_argument("-n", type=int, default=30)
+    p = sub.add_parser("find"); p.add_argument("q"); p.add_argument("--limit", type=int, default=50)
     p = sub.add_parser("polkit"); p.add_argument("what", nargs="?", default="list",
                                                  choices=["list", "categories", "rules", "simulate", "explain"])
     p.add_argument("--action"); p.add_argument("--user", default=os.environ.get("USER", "saulson"))
@@ -64,7 +65,12 @@ def main(argv=None):
         except Exception:
             n4 = 0
         alerts = rules_mod.run_rules(store, sockets=socks)
-        print(f"journald={n1} sockets={len(socks)} pacman={n2} system={n3} audit={n4} new-alert-events={len(alerts)}")
+        try:
+            from . import capture_parse
+            cap = capture_parse.collect_captures(store)
+        except Exception:
+            cap = {}
+        print(f"journald={n1} sockets={len(socks)} pacman={n2} system={n3} audit={n4} captures={cap} new-alert-events={len(alerts)}")
         return 0
 
     if args.cmd == "alerts":
@@ -82,6 +88,14 @@ def main(argv=None):
     if args.cmd == "tail":
         for e in reversed(store.query_events(category=args.category, limit=args.n)):
             print(fmt_event(e))
+        return 0
+
+    if args.cmd == "find":
+        results, src = collectors.file_search(args.q, limit=args.limit)
+        collectors.journal_file_search(store, args.q, results, src)
+        print(f"# {len(results)} results via {src} (journalled)")
+        for r in results:
+            print(r)
         return 0
 
     if args.cmd == "polkit":

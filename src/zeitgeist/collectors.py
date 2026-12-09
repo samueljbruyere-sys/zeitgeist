@@ -6,6 +6,7 @@ dashboard can show *why* something is invisible (hidden == anomalous).
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -402,6 +403,49 @@ def check_package_files(pkg, max_check=400):
         if not Path(path).exists() and not Path(path).is_symlink():
             missing.append(path)
     return {"package": pkg, "checked": checked, "missing": missing}
+
+
+# ---------------------------------------------------------------- file search (journalled)
+def file_search(query: str, limit: int = 50):
+    """Search by name via plocate's index; fall back to a bounded home walk.
+
+    Returns (results, source) where source is 'plocate' or 'walk'.
+    """
+    q = (query or "").strip()
+    if not q:
+        return [], "plocate"
+    rc, out, _ = run(["locate", "--limit", str(limit), q], timeout=15)
+    results = [l.strip() for l in out.splitlines() if l.strip()] if rc == 0 else []
+    if results:
+        return results[:limit], "plocate"
+    # Fallback: walk the desktop user's home (not the service's $HOME=/root).
+    import os as _os
+    home = Path.home()
+    for cand in (_os.environ.get("SUDO_USER", ""), "saulson"):
+        p = Path(f"/home/{cand}") if cand else None
+        if p is not None and p.exists():
+            home = p
+            break
+    prune = {".cache", ".npm", ".gradle", "node_modules", "__pycache__"}
+    found = []
+    needle = q.lower()
+    for root, dirs, files in _os.walk(home):
+        dirs[:] = [d for d in dirs if d not in prune]
+        for name in files + dirs:
+            if needle in name.lower():
+                found.append(str(Path(root) / name))
+                if len(found) >= limit:
+                    return found, "walk"
+    return found, "walk"
+
+
+def journal_file_search(store, query, results, source):
+    """Record a search in the event journal. Returns the event id."""
+    return store.add_event(
+        source="filesearch", category="file", event_type="file.search",
+        severity="info", actor={"user": os.environ.get("USER", "saulson")},
+        target={"query": query},
+        details={"source": source, "count": len(results), "results": results[:20]})
 
 
 # ---------------------------------------------------------------- identity / system

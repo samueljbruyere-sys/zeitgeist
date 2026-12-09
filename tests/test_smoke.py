@@ -58,6 +58,38 @@ class TestCollectors(unittest.TestCase):
         self.assertEqual(polkit.categorize("org.zeitgeist.capture.start")[0], "Zeitgeist (this tool)")
 
 
+class TestCaptureParse(unittest.TestCase):
+    def test_dns_and_flow(self):
+        import struct as st
+        from zeitgeist.capture_parse import parse_dns_qname, summarize_packets
+        # DNS payload: id, flags, qd=1, question www.example.com A
+        qname = b"\x03www\x07example\x03com\x00"
+        dns = st.pack(">HHHHHH", 0x1234, 0x0100, 1, 0, 0, 0) + qname + st.pack(">HH", 1, 1)
+        self.assertEqual(parse_dns_qname(dns), ("www.example.com", 1))
+        # Ethernet + IPv4 + UDP packet carrying the DNS query
+        udp = st.pack(">HHHH", 54321, 53, 8 + len(dns), 0) + dns
+        ip = bytes([0x45, 0]) + st.pack(">H", 20 + len(udp)) + b"\x00\x00\x00\x00\x40\x11\x00\x00" \
+            + bytes([192, 168, 50, 50]) + bytes([192, 168, 50, 1])
+        frame = b"\x00" * 12 + b"\x08\x00" + ip + udp
+        flows, dns_events = summarize_packets([(1700000000.0, frame)])
+        self.assertEqual(len(dns_events), 1)
+        self.assertEqual(dns_events[0]["qname"], "www.example.com")
+        self.assertEqual(flows[0]["proto"], "udp")
+        self.assertEqual(flows[0]["packets"], 1)
+
+
+class TestFileSearchJournal(unittest.TestCase):
+    def test_journal_records_query(self):
+        with tempfile.TemporaryDirectory() as td:
+            s = Store(Path(td) / "t.db")
+            collectors.journal_file_search(s, "SUMMARY.md", ["/home/x/SUMMARY.md"], "plocate")
+            rows = s.query_events(category="file")
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["event_type"], "file.search")
+            self.assertEqual(rows[0]["details"]["count"], 1)
+            self.assertEqual(rows[0]["target"]["query"], "SUMMARY.md")
+
+
 class TestPolkitSim(unittest.TestCase):
     def test_simulate_exec(self):
         subject = {"user": "saulson", "pid": 123, "groups": ["saulson", "wheel"],

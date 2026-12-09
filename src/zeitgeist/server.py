@@ -97,6 +97,11 @@ class App:
             except Exception as e:  # noqa: BLE001
                 health["audit_error"] = str(e)
             try:
+                from . import capture_parse
+                health["captures"] = capture_parse.collect_captures(self.store)
+            except Exception as e:  # noqa: BLE001
+                health["captures_error"] = str(e)
+            try:
                 health["alerts"] = rules_mod.run_rules(self.store, sockets=socks)
             except Exception as e:  # noqa: BLE001
                 health["rules_error"] = str(e)
@@ -211,6 +216,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(polkit_mod.category_rollup(actions))
         if path == "/api/system/doctor":
             return self._json(collectors.doctor())
+        if path == "/api/files/search":
+            q = qs.get("q", [""])[0]
+            limit = int(qs.get("limit", ["50"])[0])
+            if not q.strip():
+                return self._json({"error": "missing q"}, 400)
+            results, src = collectors.file_search(q, limit=limit)
+            collectors.journal_file_search(app.store, q, results, src)
+            return self._json({"query": q, "source": src, "count": len(results), "results": results})
         return self._json({"error": "not found"}, 404)
 
     def do_POST(self):
