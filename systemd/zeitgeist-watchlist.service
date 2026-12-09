@@ -1,0 +1,15 @@
+[Unit]
+Description=Zeitgeist watchlist check (missing files + gateway baseline)
+After=zeitgeist-collector.service
+
+[Service]
+Type=oneshot
+User=root
+Environment=PYTHONPATH=/usr/lib/zeitgeist
+Environment=ZEITGEIST_DB=/var/lib/zeitgeist/zeitgeist.db
+ExecStart=/usr/bin/python3 -c "from zeitgeist.store import Store; from zeitgeist.collectors import collect_watchlist, collect_network_baseline; s=Store('/var/lib/zeitgeist/zeitgeist.db'); print(collect_watchlist(s)); print(collect_network_baseline(s))"
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/zeitgeist

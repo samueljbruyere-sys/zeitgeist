@@ -79,6 +79,7 @@ or enable auditd unless you pass the flags.
 | Polkit explainer: 284 actions, categories, rule files, gjs simulator | ✅ |
 | On-demand packet capture (root + tcpdump) + pcap parser (`net.dns`/`net.flow` events) | ✅ |
 | File search: plocate index + walk fallback, every search journalled; `fsearch` GUI (extra repo) | ✅ |
+| Watchlist timer (systemd, 5 min): missing package files + gateway-MAC baseline, alerts on any change | ✅ |
 | auditd source, flow attribution, packet archive | ⏳ phase 2 (bootstrap flag ready) |
 | Vetted actions behind polkit (firewall, service mgmt, snapshots) | ⏳ phase 5 (preview API ready) |
 | Router (Debian box) syslog/observer mode | ⏳ phase 6 |

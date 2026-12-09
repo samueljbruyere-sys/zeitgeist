@@ -79,6 +79,11 @@ run install -m 0644 "$SRC/config/block-udp443.nft" /etc/zeitgeist/block-udp443.n
 run cp -a "$SRC/systemd/zeitgeist-firewall.service" /etc/systemd/system/
 run systemctl enable --now zeitgeist-firewall.service
 
+echo "== watchlist timer (checks missing-file watchlist every 5 min) =="
+run cp -a "$SRC/systemd/zeitgeist-watchlist.service" /etc/systemd/system/
+run cp -a "$SRC/systemd/zeitgeist-watchlist.timer" /etc/systemd/system/
+run systemctl enable --now zeitgeist-watchlist.timer
+
 echo "== pacman hook (record transactions into the store) =="
 run install -m 0644 "$SRC/config/pacman-hook.hook" /etc/pacman.d/hooks/99-zeitgeist.hook
 
