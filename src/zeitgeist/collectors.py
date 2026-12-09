@@ -20,10 +20,12 @@ def run(cmd, timeout=20):
 
 
 # ---------------------------------------------------------------- journald
-def journal_entries(lines=200, since=None):
+def journal_entries(lines=200, since=None, after_cursor=None):
     cmd = ["journalctl", "-o", "json", "--no-pager", "-n", str(lines)]
     if since:
         cmd += ["--since", since]
+    if after_cursor:
+        cmd += ["--after-cursor", after_cursor]
     rc, out, _ = run(cmd)
     if rc != 0:
         return []
@@ -70,8 +72,14 @@ def classify_journal(e: dict):
 
 
 def collect_journal(store, lines=200):
+    cursor = None
+    try:
+        cursor = store.kv_get("journal_cursor")
+    except Exception:
+        cursor = None
+    entries = journal_entries(lines, after_cursor=cursor)
     n = 0
-    for e in journal_entries(lines):
+    for e in entries:
         cat, typ, sev, tags = classify_journal(e)
         ts = None
         try:
@@ -88,6 +96,11 @@ def collect_journal(store, lines=200):
                      "ident": e.get("SYSLOG_IDENTIFIER"), "transport": e.get("_TRANSPORT")},
             raw=json.dumps(e)[:4000], tags=tags, ts=ts or None)
         n += 1
+        if e.get("__CURSOR"):
+            try:
+                store.kv_set("journal_cursor", e["__CURSOR"])
+            except Exception:
+                pass
     return n
 
 
@@ -169,7 +182,21 @@ def collect_packages(store, tail_lines=500):
     if not p.exists():
         return 0
     try:
-        lines = p.read_text(errors="replace").splitlines()[-tail_lines:]
+        offset = 0
+        try:
+            offset = int(store.kv_get("pacman_offset") or 0)
+        except Exception:
+            offset = 0
+        size = p.stat().st_size
+        if offset > size:  # rotated
+            offset = 0
+        with p.open("rb") as fh:
+            fh.seek(offset)
+            chunk = fh.read().decode(errors="replace")
+        lines = chunk.splitlines()
+        if not offset and len(lines) > tail_lines:
+            lines = lines[-tail_lines:]
+        store.kv_set("pacman_offset", str(size))
     except Exception:
         return 0
     n = 0
