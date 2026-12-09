@@ -7,6 +7,7 @@ Documentation=file:///usr/lib/zeitgeist/README.md
 Type=simple
 User=root
 Environment=PYTHONPATH=/usr/lib/zeitgeist
+Environment=ZEITGEIST_DATA=/var/lib/zeitgeist
 Environment=ZEITGEIST_DB=/var/lib/zeitgeist/zeitgeist.db
 Environment=ZEITGEIST_CAPTURE_DIR=/var/lib/zeitgeist/captures
 Environment=ZEITGEIST_DASHBOARD=/usr/share/zeitgeist/dashboard

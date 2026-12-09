@@ -89,8 +89,8 @@ if [[ $TAKEOVER -eq 1 ]]; then
   echo "== Zeitgeist takeover (GNOME activity logger -> this tool) =="
   echo "  mask user units, shadow D-Bus activation, hide autostart, import DB. Packages stay installed."
   if [[ $APPLY -eq 1 ]]; then
-    sudo -u "$DESKTOP_USER" env HOME="/home/$DESKTOP_USER" systemctl --user mask zeitgeist.service zeitgeist-fts.service || true
-    sudo -u "$DESKTOP_USER" env HOME="/home/$DESKTOP_USER" systemctl --user stop zeitgeist.service zeitgeist-fts.service || true
+    sudo -u "$DESKTOP_USER" env HOME="/home/$DESKTOP_USER" XDG_RUNTIME_DIR="/run/user/$(id -u "$DESKTOP_USER")" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u "$DESKTOP_USER")/bus" systemctl --user mask zeitgeist.service zeitgeist-fts.service || true
+    sudo -u "$DESKTOP_USER" env HOME="/home/$DESKTOP_USER" XDG_RUNTIME_DIR="/run/user/$(id -u "$DESKTOP_USER")" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u "$DESKTOP_USER")/bus" systemctl --user stop zeitgeist.service zeitgeist-fts.service || true
     install -d -m 0755 "/home/$DESKTOP_USER/.local/share/dbus-1/services" "/home/$DESKTOP_USER/.config/autostart"
     cat > "/home/$DESKTOP_USER/.local/share/dbus-1/services/org.gnome.zeitgeist.Engine.service" <<'EOF'
 [D-BUS Service]
