@@ -443,6 +443,10 @@ def doctor():
     checks["auditd_active"] = {"value": out.strip(), "note": "disabled = no execve/connect attribution"}
     rc, out, _ = run(["systemctl", "is-enabled", "ufw"])
     checks["ufw_enabled"] = {"value": out.strip()}
+    rc, out, _ = run(["nft", "list", "table", "inet", "zeitgeist"])
+    checks["nft_zeitgeist"] = {"present": rc == 0, "udp443_blocked": "dport 443" in out and "drop" in out,
+                               "ipv6_global_blocked": "block global ipv6" in out,
+                               "ruleset_excerpt": out[:1600]}
     checks["sockets"] = parse_ss()
     checks["packages"] = package_inventory()
     checks["failed_units"] = failed_units()

@@ -1,0 +1,22 @@
+# Zeitgeist firewall (v1, minimal):
+#  - Block QUIC (UDP/443) outbound so connections fall back to TCP/TLS
+#    where destination, DNS and SNI remain visible.
+#  - Block global IPv6 in/out (link-local fe80::/10 + loopback still allowed),
+#    so nothing can bypass visibility over IPv6. NM already sets
+#    ipv6.method=ignore; this is the belt-and-braces layer.
+# Load: sudo nft -f /etc/zeitgeist/block-udp443.nft
+table inet zeitgeist {
+    chain output {
+        type filter hook output priority 0; policy accept;
+        udp dport 443 counter drop comment "zeitgeist: block QUIC, force visible TCP/TLS"
+        ip6 daddr ::1 accept comment "zeitgeist: ipv6 loopback"
+        ip6 daddr fe80::/10 accept comment "zeitgeist: ipv6 link-local (ND)"
+        ip6 daddr != fe80::/10 counter drop comment "zeitgeist: block global ipv6 egress"
+    }
+    chain input {
+        type filter hook input priority 0; policy accept;
+        ip6 saddr ::1 accept comment "zeitgeist: ipv6 loopback"
+        ip6 saddr fe80::/10 accept comment "zeitgeist: ipv6 link-local (ND)"
+        ip6 saddr != fe80::/10 counter drop comment "zeitgeist: block global ipv6 ingress"
+    }
+}

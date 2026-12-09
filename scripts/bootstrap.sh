@@ -73,6 +73,12 @@ if [[ $APPLY -eq 1 && ! -f /etc/polkit-1/rules.d/10-zeitgeist.rules ]]; then
   echo "Installed example rules (all NO by default except comments). Edit, then they apply instantly."
 fi
 
+echo "== firewall (block UDP/443 QUIC at boot) =="
+run install -d -m 0755 /etc/zeitgeist
+run install -m 0644 "$SRC/config/block-udp443.nft" /etc/zeitgeist/block-udp443.nft
+run cp -a "$SRC/systemd/zeitgeist-firewall.service" /etc/systemd/system/
+run systemctl enable --now zeitgeist-firewall.service
+
 echo "== pacman hook (record transactions into the store) =="
 run install -m 0644 "$SRC/config/pacman-hook.hook" /etc/pacman.d/hooks/99-zeitgeist.hook
 

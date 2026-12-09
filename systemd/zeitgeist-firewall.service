@@ -1,0 +1,15 @@
+[Unit]
+Description=Zeitgeist firewall rules (block UDP/443 QUIC)
+After=network-pre.target
+Before=network.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/usr/bin/nft delete table inet zeitgeist
+ExecStart=/usr/bin/nft -f /etc/zeitgeist/block-udp443.nft
+ExecStop=/usr/bin/nft delete table inet zeitgeist
+
+[Install]
+WantedBy=multi-user.target
