@@ -38,6 +38,9 @@ run chmod 0700 /var/lib/zeitgeist/captures
 
 echo "== code (root-owned, never user-writable) =="
 run cp -a "$SRC/src/zeitgeist" /usr/lib/zeitgeist/
+run install -d -m 0755 /usr/share/zeitgeist/dashboard
+run cp -a "$SRC/dashboard/." /usr/share/zeitgeist/dashboard/
+run cp -a "$SRC/README.md" /usr/lib/zeitgeist/README.md
 run chmod -R a-w /usr/lib/zeitgeist/zeitgeist
 
 echo "== CLI shim =="
@@ -58,7 +61,7 @@ run cp -a "$SRC/systemd/zeitgeist-collector.service" /etc/systemd/system/
 run cp -a "$SRC/systemd/zeitgeist-web.service" /etc/systemd/system/
 if [[ $APPLY -eq 1 ]]; then systemctl daemon-reload; fi
 run systemctl enable --now zeitgeist-collector.service
-run systemctl enable --now zeitgeist-web.service
+echo "  (zeitgeist-web.service installed but NOT enabled in v1: the root collector serves the dashboard on :8765)"
 
 echo "== polkit policy (our own actions; defaults require admin auth) =="
 run cp -a "$SRC/polkit/org.zeitgeist.policy" /usr/share/polkit-1/actions/

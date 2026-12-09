@@ -21,7 +21,19 @@ from . import collectors, polkit as polkit_mod, rules as rules_mod
 from .store import Store
 
 HERE = Path(__file__).resolve().parent.parent.parent
-DASHBOARD = HERE / "dashboard"
+def _find_dashboard():
+    cands = [
+        os.environ.get("ZEITGEIST_DASHBOARD", ""),
+        str(HERE / "dashboard"),
+        "/usr/share/zeitgeist/dashboard",
+        "/usr/lib/zeitgeist/dashboard",
+        str(Path.home() / "Projects/zeitgeist/dashboard"),
+    ]
+    for c in cands:
+        if c and (Path(c) / "index.html").exists():
+            return Path(c)
+    return Path(cands[1])
+DASHBOARD = _find_dashboard()
 DATA_DIR = Path(os.environ.get("ZEITGEIST_DATA", Path.home() / ".local/share/zeitgeist"))
 DB_PATH = Path(os.environ.get("ZEITGEIST_DB", DATA_DIR / "zeitgeist.db"))
 
