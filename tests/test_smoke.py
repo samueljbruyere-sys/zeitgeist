@@ -39,6 +39,20 @@ class TestCollectors(unittest.TestCase):
         self.assertEqual(len(evs), 2)
         self.assertEqual(evs[0]["event_type"], "pkg.install")
 
+    def test_audit_parse(self):
+        lines = [
+            'type=SYSCALL msg=audit(1796794000.123:42): arch=c000003e syscall=59 success=yes comm="bash" exe="/usr/bin/bash" uid=1000 auid=1000 pid=123 key="zeitgeist_exec"',
+            'type=EXECVE msg=audit(1796794000.123:42): argc=2 a0=62617368 a1=2D63',
+            'type=SYSCALL msg=audit(1796794001.5:43): arch=c000003e syscall=42 success=yes comm="curl" exe="/usr/bin/curl" uid=1000 key="zeitgeist_connect" saddr=0200BB5101010101',
+        ]
+        evs = collectors.parse_audit_groups(lines)
+        self.assertEqual(len(evs), 2)
+        self.assertEqual(evs[0]["syscall"], "execve")
+        self.assertEqual(evs[0]["argv"][0], "bash")  # a0=62617368 -> "bash"
+        self.assertEqual(evs[1]["syscall"], "connect")
+        self.assertEqual(evs[1]["dest_ip"], "1.1.1.1")
+        self.assertEqual(evs[1]["dest_port"], 0xBB51)
+
     def test_categorize_polkit(self):
         self.assertEqual(polkit.categorize("org.freedesktop.udisks2.format")[0], "Disks & drives")
         self.assertEqual(polkit.categorize("org.zeitgeist.capture.start")[0], "Zeitgeist (this tool)")

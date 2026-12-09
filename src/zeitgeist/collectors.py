@@ -151,6 +151,172 @@ def collect_sockets(store):
     return socks
 
 
+# ---------------------------------------------------------------- auditd
+AUDIT_LINE_RE = re.compile(r"^type=(\S+) msg=audit\((?P<ts>[\d.]+):(?P<serial>\d+)\):\s?(?P<rest>.*)$")
+AUDIT_KV_RE = re.compile(r'(\w+)=("[^"]*"|\S*)')
+AUDIT_PATH = Path("/var/log/audit/audit.log")
+SYSCALL_NAMES = {"59": "execve", "42": "connect", "49": "bind", "50": "listen",
+                 "257": "openat", "2": "open", "41": "socket", "57": "fork", "58": "vfork"}
+
+
+def _audit_fields(rest: str) -> dict:
+    out = {}
+    for k, v in AUDIT_KV_RE.findall(rest):
+        out[k] = v.strip('"')
+    return out
+
+
+def _decode_saddr(hexs: str):
+    """Decode audit saddr hex (sockaddr_in) -> (ip, port) or None."""
+    try:
+        b = bytes.fromhex(hexs)
+        if len(b) >= 8 and b[0] == 2:  # AF_INET (little-endian family, big-endian port/ip)
+            port = int.from_bytes(b[2:4], "big")
+            ip = ".".join(str(x) for x in b[4:8])
+            return ip, port
+        if len(b) >= 4 and b[0] == 10:  # AF_INET6
+            import ipaddress
+            port = int.from_bytes(b[2:4], "big")
+            ip = str(ipaddress.IPv6Address(b[8:24]))
+            return ip, port
+    except Exception:
+        return None
+    return None
+
+
+def _decode_hex_arg(h: str):
+    try:
+        return bytes.fromhex(h).decode(errors="replace").replace("\x00", " ")
+    except Exception:
+        return h
+
+
+def parse_audit_groups(lines):
+    """Group audit.log lines by (ts, serial) -> list of event dicts."""
+    groups: dict[tuple, dict] = {}
+    order = []
+    for line in lines:
+        m = AUDIT_LINE_RE.match(line.strip())
+        if not m:
+            continue
+        typ, ts, serial = m.group(1), float(m.group("ts")), m.group("serial")
+        key = (ts, serial)
+        if key not in groups:
+            groups[key] = {"ts": ts, "serial": serial, "types": [], "fields": {}, "paths": [], "argv": []}
+            order.append(key)
+        g = groups[key]
+        g["types"].append(typ)
+        f = _audit_fields(m.group("rest"))
+        if typ == "PATH" and f.get("name"):
+            g["paths"].append(f["name"])
+        elif typ == "EXECVE":
+            argv = []
+            try:
+                argc = int(f.get("argc", 0))
+            except ValueError:
+                argc = 0
+            for i in range(argc):
+                a = f.get(f"a{i}")
+                if a is not None:
+                    argv.append(_decode_hex_arg(a) if re.fullmatch(r"[0-9a-fA-F]+", a or "") else a)
+            g["argv"] = argv
+        else:
+            g["fields"].update(f)
+    events = []
+    for key in order:
+        g = groups[key]
+        f = g["fields"]
+        syscall = SYSCALL_NAMES.get(str(f.get("syscall", "")), f.get("syscall", ""))
+        akey = f.get("key", "")
+        dest = _decode_saddr(f["saddr"]) if f.get("saddr") else None
+        ev = {
+            "ts": g["ts"], "serial": g["serial"], "syscall": syscall, "key": akey,
+            "exe": f.get("exe"), "comm": f.get("comm"),
+            "uid": f.get("uid"), "auid": f.get("auid"), "pid": f.get("pid"),
+            "success": f.get("success"), "argv": g["argv"], "paths": g["paths"],
+            "dest_ip": dest[0] if dest else None, "dest_port": dest[1] if dest else None,
+            "types": g["types"],
+        }
+        events.append(ev)
+    return events
+
+
+def collect_audit(store, max_lines=None):
+    """Tail /var/log/audit/audit.log from a saved byte offset (root collector)."""
+    if not AUDIT_PATH.exists():
+        return 0
+    try:
+        offset = int(store.kv_get("audit_offset") or 0)
+    except Exception:
+        offset = 0
+    try:
+        size = AUDIT_PATH.stat().st_size
+        if offset > size:  # rotated/truncated
+            offset = 0
+        with AUDIT_PATH.open("rb") as fh:
+            fh.seek(offset)
+            raw = fh.read()
+    except PermissionError:
+        return 0
+    except Exception:
+        return 0
+    if not raw:
+        return 0
+    text = raw.decode(errors="replace")
+    lines_with_off = []
+    pos = offset
+    for ln in text.splitlines(keepends=True):
+        lines_with_off.append((pos, ln.rstrip("\n")))
+        pos += len(ln.encode(errors="replace"))
+    if not lines_with_off:
+        return 0
+    # Hold back the final serial group (may be incomplete mid-record).
+    last_serial_start = lines_with_off[0][0]
+    last_key = None
+    for off, ln in lines_with_off:
+        m = AUDIT_LINE_RE.match(ln.strip())
+        if m:
+            k = (m.group("ts"), m.group("serial"))
+            if k != last_key:
+                last_serial_start = off
+                last_key = k
+    process = [(o, l) for o, l in lines_with_off if o < last_serial_start]
+    n = 0
+    if process:
+        for ev in parse_audit_groups([l for _, l in process]):
+            sysname, akey = ev["syscall"], ev["key"]
+            if akey == "zeitgeist_config" or (ev["paths"] and akey == "zeitgeist_config"):
+                cat, typ = "file", "file.audit_watch"
+                target = {"path": ev["paths"][0] if ev["paths"] else None}
+                sev = "warning"
+            elif sysname == "execve":
+                cat, typ, sev = "process", "audit.execve", "info"
+                target = {"exe": ev["exe"]}
+            elif sysname in ("connect", "bind", "listen"):
+                cat, typ, sev = "network", f"audit.{sysname}", "info"
+                target = {"ip": ev["dest_ip"], "port": ev["dest_port"]}
+            elif akey:
+                cat, typ, sev = "process", "audit.event", "info"
+                target = {"exe": ev["exe"]}
+            else:
+                continue
+            store.add_event(
+                source="auditd", category=cat, event_type=typ, severity=sev,
+                actor={"exe": ev["exe"], "comm": ev["comm"], "uid": ev["uid"],
+                       "auid": ev["auid"], "pid": ev["pid"], "argv": " ".join(ev["argv"])[:500]},
+                target=target,
+                details={"syscall": sysname, "key": akey, "success": ev["success"],
+                         "argv": ev["argv"][:20], "paths": ev["paths"][:5],
+                         "serial": ev["serial"]},
+                ts=ev["ts"])
+            n += 1
+    try:
+        store.kv_set("audit_offset", str(last_serial_start if process else offset))
+    except Exception:
+        pass
+    return n
+
+
 # ---------------------------------------------------------------- packages
 PACMAN_RE = re.compile(r"^\[(?P<ts>[^\]]+)\] \[ALPM\] (?P<verb>installed|removed|upgraded|reinstalled) (?P<rest>.+)$")
 PACMAN_RUN_RE = re.compile(r"\[PACMAN\] Running '(?P<cmd>.+)'")

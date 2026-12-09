@@ -93,6 +93,10 @@ class App:
             except Exception as e:  # noqa: BLE001
                 health["system_error"] = str(e)
             try:
+                health["audit"] = collectors.collect_audit(self.store)
+            except Exception as e:  # noqa: BLE001
+                health["audit_error"] = str(e)
+            try:
                 health["alerts"] = rules_mod.run_rules(self.store, sockets=socks)
             except Exception as e:  # noqa: BLE001
                 health["rules_error"] = str(e)

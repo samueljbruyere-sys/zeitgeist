@@ -59,8 +59,12 @@ def main(argv=None):
         socks = collectors.collect_sockets(store)
         n2 = collectors.collect_packages(store, tail_lines=300)
         n3 = collectors.collect_system(store)
+        try:
+            n4 = collectors.collect_audit(store)
+        except Exception:
+            n4 = 0
         alerts = rules_mod.run_rules(store, sockets=socks)
-        print(f"journald={n1} sockets={len(socks)} pacman={n2} system={n3} new-alert-events={len(alerts)}")
+        print(f"journald={n1} sockets={len(socks)} pacman={n2} system={n3} audit={n4} new-alert-events={len(alerts)}")
         return 0
 
     if args.cmd == "alerts":
