@@ -80,6 +80,7 @@ or enable auditd unless you pass the flags.
 | On-demand packet capture (root + tcpdump) + pcap parser (`net.dns`/`net.flow` events) | ✅ |
 | File search: plocate index + walk fallback, every search journalled; `fsearch` GUI (extra repo) | ✅ |
 | Watchlist timer (systemd, 5 min): missing package files + gateway-MAC baseline, alerts on any change | ✅ |
+| Weekly triage timer (Sun 03:00): artifact/stale false-positive cleanup, `cbh` advisory verdicts on network alerts | ✅ |
 | auditd source, flow attribution, packet archive | ⏳ phase 2 (bootstrap flag ready) |
 | Vetted actions behind polkit (firewall, service mgmt, snapshots) | ⏳ phase 5 (preview API ready) |
 | Router (Debian box) syslog/observer mode | ⏳ phase 6 |

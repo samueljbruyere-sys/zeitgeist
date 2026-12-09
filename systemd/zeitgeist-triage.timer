@@ -1,0 +1,10 @@
+[Unit]
+Description=Run Zeitgeist weekly alert triage (Sun 03:00)
+
+[Timer]
+OnCalendar=Sun *-*-* 03:00:00
+Persistent=true
+Unit=zeitgeist-triage.service
+
+[Install]
+WantedBy=timers.target

@@ -84,6 +84,12 @@ run cp -a "$SRC/systemd/zeitgeist-watchlist.service" /etc/systemd/system/
 run cp -a "$SRC/systemd/zeitgeist-watchlist.timer" /etc/systemd/system/
 run systemctl enable --now zeitgeist-watchlist.timer
 
+echo "== weekly triage timer (false-positive cleanup, Sun 03:00) =="
+run cp -a "$SRC/scripts/weekly_triage.py" /usr/lib/zeitgeist/weekly_triage.py
+run cp -a "$SRC/systemd/zeitgeist-triage.service" /etc/systemd/system/
+run cp -a "$SRC/systemd/zeitgeist-triage.timer" /etc/systemd/system/
+run systemctl enable --now zeitgeist-triage.timer
+
 echo "== pacman hook (record transactions into the store) =="
 run install -m 0644 "$SRC/config/pacman-hook.hook" /etc/pacman.d/hooks/99-zeitgeist.hook
 
